@@ -1,0 +1,18 @@
+{
+  "name": "parkping-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Zero-install, strictly light-theme scanner web app for ParkPing car QR stickers.",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node --experimental-strip-types --test tests/*.test.ts"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7"
+  }
+}

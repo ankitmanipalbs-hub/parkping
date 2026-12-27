@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Crisp white rounded badge with car & signal waves -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M36,34 L72,34 Q78,34 78,40 L78,70 Q78,76 72,76 L36,76 Q30,76 30,70 L30,40 Q30,34 36,34 Z" />
+    <path
+        android:fillColor="#2563EB"
+        android:pathData="M67.2,52.5 L64.5,45.5 C64.1,44.6 63.2,44 62.2,44 L45.8,44 C44.8,44 43.9,44.6 43.5,45.5 L40.8,52.5 L40.8,63 C40.8,64 41.6,64.8 42.6,64.8 L44.2,64.8 C45.2,64.8 46,64 46,63 L46,61 L62,61 L62,63 C62,64 62.8,64.8 63.8,64.8 L65.4,64.8 C66.4,64.8 67.2,64 67.2,63 Z M45.8,47 L62.2,47 L64.2,52.2 L43.8,52.2 Z" />
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M46.5,56.5 m-2.2,0 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0" />
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M61.5,56.5 m-2.2,0 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0" />
+    <path
+        android:fillColor="#93C5FD"
+        android:pathData="M46,38 Q54,31 62,38 L59.8,40.4 Q54,35.4 48.2,40.4 Z" />
+</vector>

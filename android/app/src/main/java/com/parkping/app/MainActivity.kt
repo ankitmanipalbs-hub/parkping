@@ -1,0 +1,278 @@
+package com.parkping.app
+
+import android.content.Intent
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.parkping.app.data.OwnerProfile
+import com.parkping.app.data.ShareSettings
+import com.parkping.app.data.ToneSettings
+import com.parkping.app.notifications.CarAlertRingService
+import com.parkping.app.ui.screens.AlertChatScreen
+import com.parkping.app.ui.screens.AlertsInboxScreen
+import com.parkping.app.ui.screens.EditVehicleScreen
+import com.parkping.app.ui.screens.OnboardingScreen
+import com.parkping.app.ui.screens.StickerStudioScreen
+import com.parkping.app.ui.screens.ToneSettingsScreen
+import com.parkping.app.ui.screens.VehiclesScreen
+import com.parkping.app.ui.theme.ParkPingTheme
+import kotlinx.coroutines.launch
+
+private enum class AppTab(val label: String, val icon: ImageVector) {
+    VEHICLES("Vehicles", Icons.Rounded.DirectionsCar),
+    ALERTS("Alerts", Icons.Rounded.Notifications),
+    STUDIO("QR Studio", Icons.Rounded.QrCode2),
+    SETTINGS("Tones", Icons.Rounded.Tune)
+}
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val initialSessionId = intent?.getStringExtra(EXTRA_OPEN_SESSION_ID)
+
+        setContent {
+            ParkPingTheme {
+                ParkPingRoot(
+                    app = application as ParkPingApp,
+                    initialSessionId = initialSessionId
+                )
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+    }
+
+    companion object {
+        const val EXTRA_OPEN_SESSION_ID = "open_session_id"
+    }
+}
+
+@Composable
+private fun ParkPingRoot(app: ParkPingApp, initialSessionId: String?) {
+    val scope = rememberCoroutineScope()
+    val profile by app.preferencesStore.ownerProfileFlow.collectAsStateWithLifecycle(initialValue = OwnerProfile())
+    val toneSettings by app.preferencesStore.toneSettingsFlow.collectAsStateWithLifecycle(initialValue = ToneSettings())
+    val isDemoMode by app.isDemoMode.collectAsState()
+    val repo = app.activeRepository
+    val vehicles by repo.vehicles.collectAsState()
+    val sessions by repo.sessions.collectAsState()
+
+    var currentTab by remember { mutableStateOf(AppTab.VEHICLES) }
+    var editingVehicleId by remember { mutableStateOf<String?>(null) }
+    var creatingVehicle by remember { mutableStateOf(false) }
+    var openSessionId by remember { mutableStateOf<String?>(initialSessionId) }
+    var studioStickerId by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(initialSessionId) {
+        if (!initialSessionId.isNullOrBlank()) {
+            currentTab = AppTab.ALERTS
+            openSessionId = initialSessionId
+        }
+    }
+
+    fun triggerIncomingRing(urgent: Boolean) {
+        val payload = app.demoRepository.buildDemoIncomingPayload(urgent = urgent)
+        CarAlertRingService.startAlert(app, payload)
+    }
+
+    if (!profile.onboardingCompleted) {
+        OnboardingScreen(
+            initialShareSettings = profile.defaultShareSettings,
+            defaultServerUrl = profile.serverBaseUrl,
+            onContinueDemo = { name, shareSettings ->
+                scope.launch {
+                    app.preferencesStore.updateOwnerProfile(
+                        profile.copy(
+                            displayName = name,
+                            demoModeEnabled = true,
+                            onboardingCompleted = true,
+                            defaultShareSettings = shareSettings
+                        )
+                    )
+                }
+            },
+            onConnectServer = { name, serverUrl, shareSettings ->
+                scope.launch {
+                    app.preferencesStore.setServerBaseUrl(serverUrl)
+                    val res = app.remoteRepository.registerOwner(name)
+                    res.onSuccess { created ->
+                        app.preferencesStore.updateOwnerProfile(
+                            created.copy(defaultShareSettings = shareSettings)
+                        )
+                        app.remoteRepository.refresh()
+                        Toast.makeText(app, "Connected to ParkPing server!", Toast.LENGTH_SHORT).show()
+                    }.onFailure { err ->
+                        Toast.makeText(app, "Could not connect: ${err.message}", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        )
+        return
+    }
+
+    // Full-screen overlay editors
+    if (creatingVehicle || editingVehicleId != null) {
+        val existing = vehicles.firstOrNull { it.stickerId == editingVehicleId }
+        EditVehicleScreen(
+            existing = existing,
+            defaultShareSettings = profile.defaultShareSettings,
+            defaultOwnerName = profile.displayName,
+            onBack = {
+                creatingVehicle = false
+                editingVehicleId = null
+            },
+            onSave = { updated ->
+                scope.launch {
+                    repo.saveVehicle(updated).onSuccess {
+                        creatingVehicle = false
+                        editingVehicleId = null
+                        Toast.makeText(app, "Saved ${updated.displayName}", Toast.LENGTH_SHORT).show()
+                    }.onFailure { err ->
+                        Toast.makeText(app, "Save failed: ${err.message}", Toast.LENGTH_LONG).show()
+                    }
+                }
+            },
+            onDelete = existing?.let {
+                { id ->
+                    scope.launch {
+                        repo.deleteVehicle(id)
+                        editingVehicleId = null
+                    }
+                }
+            }
+        )
+        return
+    }
+
+    val activeSession = openSessionId?.let { id -> sessions.firstOrNull { it.sessionId == id } }
+    if (activeSession != null) {
+        AlertChatScreen(
+            session = activeSession,
+            onBack = { openSessionId = null },
+            onMarkRead = { scope.launch { repo.markSessionRead(activeSession.sessionId) } },
+            onSendReply = { text -> scope.launch { repo.sendReply(activeSession.sessionId, text) } },
+            onApproveCall = {
+                scope.launch {
+                    repo.decideCallRequest(activeSession.sessionId, approve = true, durationMinutes = 15)
+                    repo.sendReply(activeSession.sessionId, "Approved! You can call or WhatsApp me for the next 15 minutes.")
+                }
+            },
+            onDenyCall = {
+                scope.launch {
+                    repo.decideCallRequest(activeSession.sessionId, approve = false)
+                    repo.sendReply(activeSession.sessionId, "Please use chat or leave a callback number here.")
+                }
+            },
+            onBlock = {
+                scope.launch {
+                    repo.blockSession(activeSession.sessionId)
+                    Toast.makeText(app, "Session blocked", Toast.LENGTH_SHORT).show()
+                }
+            }
+        )
+        return
+    }
+
+    val unreadCount = sessions.count { it.unread }
+
+    Scaffold(
+        bottomBar = {
+            NavigationBar(containerColor = Color.White) {
+                AppTab.entries.forEach { tab ->
+                    NavigationBarItem(
+                        selected = currentTab == tab,
+                        onClick = { currentTab = tab },
+                        icon = {
+                            if (tab == AppTab.ALERTS && unreadCount > 0) {
+                                BadgedBox(badge = { Badge { Text("$unreadCount") } }) {
+                                    Icon(tab.icon, contentDescription = tab.label)
+                                }
+                            } else {
+                                Icon(tab.icon, contentDescription = tab.label)
+                            }
+                        },
+                        label = { Text(tab.label, fontSize = 11.sp) }
+                    )
+                }
+            }
+        }
+    ) { padding ->
+        Box(modifier = Modifier.padding(padding)) {
+            when (currentTab) {
+                AppTab.VEHICLES -> VehiclesScreen(
+                    vehicles = vehicles,
+                    unreadAlertsCount = unreadCount,
+                    isDemoMode = isDemoMode,
+                    onAddVehicle = { creatingVehicle = true },
+                    onEditVehicle = { editingVehicleId = it },
+                    onOpenStudio = { id ->
+                        studioStickerId = id
+                        currentTab = AppTab.STUDIO
+                    },
+                    onToggleStatus = { id, status -> scope.launch { repo.setVehicleStatus(id, status) } },
+                    onSimulateRing = { urgent -> triggerIncomingRing(urgent) },
+                    onOpenAlerts = { currentTab = AppTab.ALERTS }
+                )
+                AppTab.ALERTS -> AlertsInboxScreen(
+                    sessions = sessions,
+                    onOpenSession = { openSessionId = it },
+                    onSimulateAlert = { urgent -> triggerIncomingRing(urgent) }
+                )
+                AppTab.STUDIO -> StickerStudioScreen(
+                    vehicles = vehicles,
+                    selectedStickerId = studioStickerId,
+                    baseUrl = profile.serverBaseUrl,
+                    onSelectSticker = { studioStickerId = it },
+                    onStyleChanged = { id, style -> scope.launch { repo.updateStickerStyle(id, style) } },
+                    onVehicleTypeChanged = { updated -> scope.launch { repo.saveVehicle(updated) } }
+                )
+                AppTab.SETTINGS -> ToneSettingsScreen(
+                    toneSettings = toneSettings,
+                    ownerProfile = profile,
+                    onUpdateToneSettings = { next -> scope.launch { app.preferencesStore.updateToneSettings(next) } },
+                    onUpdateServerUrl = { url ->
+                        scope.launch {
+                            app.preferencesStore.setServerBaseUrl(url)
+                            Toast.makeText(app, "Server URL saved", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onToggleDemoMode = { demo -> scope.launch { app.preferencesStore.setDemoMode(demo) } },
+                    onTestIncomingRing = { urgent -> triggerIncomingRing(urgent) }
+                )
+            }
+        }
+    }
+}

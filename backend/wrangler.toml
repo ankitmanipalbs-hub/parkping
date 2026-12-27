@@ -1,0 +1,23 @@
+name = "parkping-api"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[vars]
+# Comma-separated allowed browser origins for strict CORS, e.g.:
+# ALLOWED_ORIGINS = "https://parkping.pages.dev,https://ankitmanipalbs-hub.github.io"
+# Use "*" only for initial local testing or open community installs.
+ALLOWED_ORIGINS = "*"
+PUBLIC_WEB_BASE_URL = "https://parkping.pages.dev"
+
+# Cloudflare D1 (SQLite) — Free Tier: 5 GB storage, 5M reads/day, 100k writes/day (no credit card needed)
+# Run: npx wrangler d1 create parkping-db
+# Then replace database_id below with the ID returned by Wrangler.
+[[d1_databases]]
+binding = "DB"
+database_name = "parkping-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+# Secrets (NEVER commit these; set via Wrangler CLI):
+#   npx wrangler secret put FIREBASE_SERVICE_ACCOUNT_JSON
+# If unset during local dev, push notifications are gracefully logged and skipped.

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ParkPing</string>
+    <string name="channel_urgent_name">Incoming Car Alerts</string>
+    <string name="channel_urgent_desc">Full-screen ringing alerts when someone scans your parked vehicle sticker</string>
+    <string name="channel_updates_name">Chat &amp; Status Updates</string>
+    <string name="channel_updates_desc">Follow-up messages and vehicle status updates</string>
+</resources>
