@@ -17,7 +17,7 @@ class StyledQrRendererTest {
 
     @Test
     fun matrixUsesLevelHAndStrictQuietZone() {
-        val payload = "https://parkping.example.workers.dev/s/creta-ev-demo"
+        val payload = "https://parkping.propnexa.site/s/creta-ev-demo"
         val matrix = StyledQrRenderer.generateMatrix(payload, requestedMarginModules = 1)
         assertEquals(ErrorCorrectionLevel.H, matrix.errorCorrectionLevel)
         assertTrue("Quiet zone must be >= 4 modules", matrix.marginModules >= 4)
@@ -59,15 +59,15 @@ class StyledQrRendererTest {
         val defaultPayload = StyledQrRenderer.resolveQrPayload(
             sticker = sticker,
             style = StickerStyleConfig(useOfflineVCard = false),
-            baseUrl = "https://parkping.example.workers.dev"
+            baseUrl = "https://parkping.propnexa.site"
         )
-        assertEquals("https://parkping.example.workers.dev/s/abc-123", defaultPayload)
+        assertEquals("https://parkping.propnexa.site/s/abc-123", defaultPayload)
         assertFalse(defaultPayload.contains("9876543210"))
 
         val vcardPayload = StyledQrRenderer.resolveQrPayload(
             sticker = sticker,
             style = StickerStyleConfig(useOfflineVCard = true, plateDisplayMode = PlateDisplayMode.MASKED),
-            baseUrl = "https://parkping.example.workers.dev"
+            baseUrl = "https://parkping.propnexa.site"
         )
         assertTrue(vcardPayload.startsWith("BEGIN:VCARD"))
         assertTrue(vcardPayload.contains("+919876543210"))

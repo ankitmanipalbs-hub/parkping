@@ -387,7 +387,7 @@ data class OwnerProfile(
 )
 
 object ParkPingConstants {
-    const val DEFAULT_SERVER_BASE_URL = "https://parkping.example.workers.dev"
+    const val DEFAULT_SERVER_BASE_URL = "https://parkping.propnexa.site"
 
     val QUICK_REASONS = listOf(
         "Blocking exit",

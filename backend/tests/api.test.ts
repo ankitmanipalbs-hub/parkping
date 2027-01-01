@@ -11,8 +11,8 @@ function createEnv() {
   const db = new MockD1Database();
   const env: Env = {
     DB: db as unknown as D1Database,
-    ALLOWED_ORIGINS: 'https://parkping.pages.dev',
-    PUBLIC_WEB_BASE_URL: 'https://parkping.pages.dev',
+    ALLOWED_ORIGINS: 'https://parkping.propnexa.site',
+    PUBLIC_WEB_BASE_URL: 'https://parkping.propnexa.site',
   };
   return { db, env };
 }
@@ -32,7 +32,7 @@ async function apiJson(
   for (const [k, v] of Object.entries(extraHeaders)) {
     headers.set(k, v);
   }
-  const res = await handleRequest(new Request(`https://api.parkping.test${path}`, { ...init, headers }), env, ctx);
+  const res = await handleRequest(new Request(`https://parkping.propnexa.site${path}`, { ...init, headers }), env, ctx);
   await Promise.all(waitUntilPromises);
   const data = (await res.json()) as Record<string, any>;
   return { res, data };
@@ -401,8 +401,8 @@ describe('session approvedActions gating, expiry, honeypot & rate limiting', () 
 
   it('enforces strict CORS allow-list and payload size caps', async () => {
     const { env } = createEnv();
-    const allowed = await apiJson(env, '/api/health', {}, { Origin: 'https://parkping.pages.dev' });
-    expect(allowed.res.headers.get('Access-Control-Allow-Origin')).toBe('https://parkping.pages.dev');
+    const allowed = await apiJson(env, '/api/health', {}, { Origin: 'https://parkping.propnexa.site' });
+    expect(allowed.res.headers.get('Access-Control-Allow-Origin')).toBe('https://parkping.propnexa.site');
 
     const disallowed = await apiJson(env, '/api/health', {}, { Origin: 'https://evil.example.com' });
     expect(disallowed.res.headers.get('Access-Control-Allow-Origin')).toBeNull();

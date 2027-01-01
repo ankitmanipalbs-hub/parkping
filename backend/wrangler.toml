@@ -3,12 +3,19 @@ main = "src/index.ts"
 compatibility_date = "2025-01-01"
 workers_dev = true
 
+routes = [
+  { pattern = "parkping.propnexa.site", custom_domain = true }
+]
+
+[assets]
+directory = "../web/dist"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
 [vars]
-# Comma-separated allowed browser origins for strict CORS, e.g.:
-# ALLOWED_ORIGINS = "https://parkping.pages.dev,https://ankitmanipalbs-hub.github.io"
-# Use "*" only for initial local testing or open community installs.
-ALLOWED_ORIGINS = "*"
-PUBLIC_WEB_BASE_URL = "https://parkping.pages.dev"
+# Strict CORS allow-list for browser origins.
+ALLOWED_ORIGINS = "https://parkping.propnexa.site"
+PUBLIC_WEB_BASE_URL = "https://parkping.propnexa.site"
 
 # Cloudflare D1 (SQLite) — Free Tier: 5 GB storage, 5M reads/day, 100k writes/day (no credit card needed)
 # Run: npx wrangler d1 create parkping-db

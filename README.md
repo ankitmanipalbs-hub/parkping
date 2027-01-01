@@ -43,7 +43,7 @@ When someone needs a parked car moved (blocking an exit, lights left on, open wi
   - **6 modern templates:** `CLEAN_PEARL`, `HAZARD_AMBER`, `EMERALD_COMMUNITY`, `ROYAL_INDIGO`, `MIDNIGHT_CARBON`, `CLASSIC_LOW_INK`.
   - Editable headline presets, vehicle icons (`SEDAN`, `SUV`, `HATCHBACK`, `BIKE`, `EV`, `VAN`), mini license plate pill (full, BH-series masked, or hidden), optional society/community footer, and an optional offline vCard 3.0 toggle (with explicit privacy warning).
   - **300 DPI PDF & PNG export** with `PrintManager` support: **4-up A4** (with dashed cut lines & corner crop marks for cheap community drives), **2-up A4 Large Windshield**, **4×6" Photo Sticker**, and **3.5×2.5" Dashboard/Bike Card**.
-  - Default ParkPing QR encodes only `https://<your-domain>/s/<stickerId>` — **never** a raw phone number.
+  - Default ParkPing QR encodes only `https://parkping.propnexa.site/s/<stickerId>` — **never** a raw phone number.
 - **Strictly Light-Theme Zero-Install Scanner Web App**
   - Always crisp, readable light theme (`color-scheme: light` — readable in bright daylight through a windshield; no dark-mode override).
   - Two focused tabs rendered per `shareSettings`: **Request Callback** (`allowCallbackRequest`, `+91` Indian 10-digit validation) and **Chat Here** (`allowLiveChat`, live anonymous polling chat with visibility backoff), plus a friendly fallback if both are turned off.

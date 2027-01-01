@@ -141,15 +141,15 @@ fun OnboardingScreen(
         if (showServerField) {
             ParkCard {
                 SectionHeader(
-                    title = "Connect Self-Hosted Worker",
-                    subtitle = "Optional — leave blank to explore Demo Mode first."
+                    title = "Connect Live Server",
+                    subtitle = "Defaults to parkping.propnexa.site — or explore Demo Mode first."
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = serverUrl,
                     onValueChange = { serverUrl = it },
-                    label = { Text("Cloudflare Worker URL") },
-                    placeholder = { Text("https://parkping.your-name.workers.dev") },
+                    label = { Text("ParkPing Server URL") },
+                    placeholder = { Text("https://parkping.propnexa.site") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )

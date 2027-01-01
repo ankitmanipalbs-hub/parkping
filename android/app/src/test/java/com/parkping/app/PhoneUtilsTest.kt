@@ -50,8 +50,8 @@ class PhoneUtilsTest {
 
     @Test
     fun publicStickerUrlNeverContainsPhoneNumber() {
-        val url = PhoneUtils.buildPublicStickerUrl("https://parkping.example.workers.dev/", "creta-ev-demo")
-        assertEquals("https://parkping.example.workers.dev/s/creta-ev-demo", url)
+        val url = PhoneUtils.buildPublicStickerUrl("https://parkping.propnexa.site/", "creta-ev-demo")
+        assertEquals("https://parkping.propnexa.site/s/creta-ev-demo", url)
         assertFalse(url.contains("98765"))
     }
 

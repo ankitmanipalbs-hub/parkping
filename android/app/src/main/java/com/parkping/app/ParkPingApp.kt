@@ -2,6 +2,7 @@ package com.parkping.app
 
 import android.app.Application
 import com.parkping.app.data.LocalDemoRepository
+import com.parkping.app.data.ParkPingConstants
 import com.parkping.app.data.ParkPingRepository
 import com.parkping.app.data.PreferencesStore
 import com.parkping.app.data.RemoteParkPingRepository
@@ -32,7 +33,7 @@ class ParkPingApp : Application() {
         get() = if (_isDemoMode.value) demoRepository else remoteRepository
 
     @Volatile
-    private var cachedBaseUrl: String = "https://parkping.example.workers.dev"
+    private var cachedBaseUrl: String = ParkPingConstants.DEFAULT_SERVER_BASE_URL
 
     @Volatile
     private var cachedToken: String = ""

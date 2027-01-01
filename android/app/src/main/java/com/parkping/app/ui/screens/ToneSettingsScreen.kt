@@ -413,7 +413,7 @@ fun ToneSettingsScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Interactive Demo Mode", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = ParkPingColors.Ink)
-                    Text("Keep on to test locally without a deployed Worker", fontSize = 11.sp, color = ParkPingColors.InkSubtle)
+                    Text("Keep on to test locally without connecting to parkping.propnexa.site", fontSize = 11.sp, color = ParkPingColors.InkSubtle)
                 }
                 Switch(checked = ownerProfile.demoModeEnabled, onCheckedChange = onToggleDemoMode)
             }
@@ -421,7 +421,8 @@ fun ToneSettingsScreen(
             OutlinedTextField(
                 value = serverUrlDraft,
                 onValueChange = { serverUrlDraft = it },
-                label = { Text("ParkPing Worker URL") },
+                label = { Text("ParkPing Server URL") },
+                placeholder = { Text("https://parkping.propnexa.site") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )

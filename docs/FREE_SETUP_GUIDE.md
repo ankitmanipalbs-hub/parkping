@@ -77,64 +77,51 @@ ParkPing uses Firebase **strictly for FCM HTTP v1 push notifications** (no Fires
    ```
    *(If you skip this step, the Worker still runs cleanly for API testing and logs a safe skip message instead of crashing.)*
    
-   Update `ALLOWED_ORIGINS` and `PUBLIC_WEB_BASE_URL` in `backend/wrangler.toml` once your scanner web URL is ready (use `*` only during initial local testing or open community installs):
+   `backend/wrangler.toml` is pre-configured to serve **both** the API (`/api/*`) and the built light-theme scanner web app (`../web/dist`) from your custom domain **`https://parkping.propnexa.site`**:
    ```toml
+   routes = [
+     { pattern = "parkping.propnexa.site", custom_domain = true }
+   ]
+
+   [assets]
+   directory = "../web/dist"
+   not_found_handling = "single-page-application"
+   run_worker_first = ["/api/*"]
+
    [vars]
-   ALLOWED_ORIGINS = "https://parkping.pages.dev,https://ankitmanipalbs-hub.github.io"
-   PUBLIC_WEB_BASE_URL = "https://parkping.pages.dev"
+   ALLOWED_ORIGINS = "https://parkping.propnexa.site"
+   PUBLIC_WEB_BASE_URL = "https://parkping.propnexa.site"
    ```
-6. Run checks and deploy:
+   *(Make sure `propnexa.site` is added to your free Cloudflare account — Cloudflare automatically provisions DNS + HTTPS certificate for `parkping.propnexa.site`.)*
+6. Build `web/`, verify checks, and deploy **both** frontend + backend together in one command:
    ```bash
-   npm run typecheck
-   npm test
+   cd ../web && npm install && npm run build && npm test
+   cd ../backend && npm run typecheck && npm test && npm run build
    npx wrangler deploy
    ```
-   Note the deployed URL, e.g.:
+   Your live ParkPing URL (both scanner page & API) is:
    ```text
-   https://parkping-api.<your-subdomain>.workers.dev
+   https://parkping.propnexa.site
    ```
+   - Health check: `https://parkping.propnexa.site/api/health`
+   - QR link format: `https://parkping.propnexa.site/s/<stickerId>`
 
 ---
 
-## 3. Free Scanner Web App Deployment (`web/`)
+## 3. Optional Separate Web Deployment (`web/`)
 
-The scanner web app is a tiny, **strictly light-theme** static Vite bundle (**21.76 kB total gzipped**, system fonts only). You can host it for free on **either** Cloudflare Pages or GitHub Pages.
+With the unified `wrangler.toml` above, `web/dist` is **already deployed automatically** with `backend/` at `https://parkping.propnexa.site` (zero CORS friction, same origin!).
 
-### First, build `web/`
+If you ever prefer hosting `web/` separately (**21.76 kB total gzipped**, strictly light-theme Vite bundle):
 ```bash
 cd web
 npm install
-npm run build
+VITE_API_BASE=https://parkping.propnexa.site npm run build
 npm test
 ```
-If your API lives on a separate origin (e.g., `https://parkping-api.<your-subdomain>.workers.dev`), pass `VITE_API_BASE` at build time:
-```bash
-VITE_API_BASE=https://parkping-api.<your-subdomain>.workers.dev npm run build
-```
-
-### Option A — Cloudflare Pages (Recommended: clean `/s/:stickerId` URLs!)
-1. Go to **Cloudflare Dashboard → Workers & Pages → Create → Pages → Connect to Git** (or use **Direct Upload**).
-2. Connect `https://github.com/ankitmanipalbs-hub/parkping`:
-   - **Root directory:** `web`
-   - **Build command:** `npm run build`
-   - **Build output directory:** `dist`
-   - **Environment variable:** `VITE_API_BASE=https://parkping-api.<your-subdomain>.workers.dev`
-3. Cloudflare Pages automatically serves `index.html` for SPA routes so QR links like `https://parkping.pages.dev/s/abc123` open directly.
-4. Or deploy directly from the terminal:
-   ```bash
-   npx wrangler pages deploy dist --project-name=parkping-web
-   ```
-
-### Option B — GitHub Pages (100% inside GitHub)
-1. In [`ankitmanipalbs-hub/parkping`](https://github.com/ankitmanipalbs-hub/parkping), go to **Settings → Pages** and select **GitHub Actions** as the source (or publish the `web/dist` folder).
-2. Because GitHub Pages serves static paths without server-side rewrites by default, ParkPing's scanner supports query-string routing (and subpath `/parkping/s/:stickerId`):
-   ```text
-   https://ankitmanipalbs-hub.github.io/parkping/?id=<stickerId>
-   ```
-3. You can preview the UI anywhere anytime with Demo Mode (including the collapsible **Demo: Owner Share Settings** toggle strip):
-   ```text
-   https://<your-site>/?demo=1
-   ```
+- **Cloudflare Pages:** Root `web`, build `npm run build`, output `dist`, env `VITE_API_BASE=https://parkping.propnexa.site`.
+- **GitHub Pages:** Supports query-string routing `https://ankitmanipalbs-hub.github.io/parkping/?id=<stickerId>` (add that origin to `ALLOWED_ORIGINS` if used).
+- **Demo Mode preview anytime:** `https://parkping.propnexa.site/?demo=1` (includes the collapsible **Demo: Owner Share Settings** toggle strip).
 
 ---
 
