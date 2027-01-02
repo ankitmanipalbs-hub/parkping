@@ -195,6 +195,14 @@ fun OnboardingScreen(
             )
         }
 
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "Built by Ankit Chauhan",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = ParkPingColors.InkSubtle,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        )
         Spacer(Modifier.height(12.dp))
     }
 }

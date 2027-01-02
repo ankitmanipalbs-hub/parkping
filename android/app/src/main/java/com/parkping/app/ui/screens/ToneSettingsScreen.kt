@@ -446,6 +446,14 @@ fun ToneSettingsScreen(
                 }
             }
         }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "ParkPing v1.0 • Built by Ankit Chauhan",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = ParkPingColors.InkSubtle,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        )
         Spacer(Modifier.height(18.dp))
     }
 }

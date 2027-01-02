@@ -476,7 +476,8 @@ function renderDemoBar(): string {
 function renderFooter(): string {
   return `
     <footer class="footer">
-      <strong>Powered by ParkPing</strong> &bull; Free community tool &bull; No app needed &bull; Your details stay private
+      <strong>Powered by ParkPing</strong> &bull; Free community tool &bull; No app needed &bull; Your details stay private<br />
+      <span>Built by <strong>Ankit Chauhan</strong></span>
     </footer>
   `;
 }

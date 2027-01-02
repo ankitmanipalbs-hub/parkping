@@ -11,6 +11,7 @@ When someone needs a parked car moved (blocking an exit, lights left on, open wi
 > - **Android Distribution:** Signed APKs via [GitHub Releases](https://github.com/ankitmanipalbs-hub/parkping/releases) (no `$25` Play Store fee)
 >
 > **Repository:** <https://github.com/ankitmanipalbs-hub/parkping>
+> **Application Built by:** **Ankit Chauhan**
 
 ---
 
