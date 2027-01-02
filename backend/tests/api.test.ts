@@ -357,6 +357,13 @@ describe('session approvedActions gating, expiry, honeypot & rate limiting', () 
     expect(expired.res.status).toBe(200);
     expect(expired.data.approvedActions).toBeUndefined();
     expect(JSON.stringify(expired.data)).not.toContain('9876543210');
+
+    // Owner inbox must include joined vehicleName and plateText
+    const inbox = await apiJson(env, '/api/owner/sessions', {}, auth);
+    expect(inbox.res.status).toBe(200);
+    expect(inbox.data.sessions).toHaveLength(1);
+    expect(inbox.data.sessions[0].vehicleName).toBe('Silver Hyundai i20');
+    expect(inbox.data.sessions[0].plateText).toBe('KA 01 AB 1234');
   });
 
   it('silently drops honeypot spam and enforces 5 alerts / 10min rate limit', async () => {

@@ -85,7 +85,8 @@ object StyledQrRenderer {
                 note = sticker.note.ifBlank { "ParkPing Vehicle Sticker" }
             )
         } else {
-            PhoneUtils.buildPublicStickerUrl(baseUrl, sticker.stickerId)
+            val url = PhoneUtils.buildPublicStickerUrl(baseUrl, sticker.stickerId)
+            if (sticker.stickerId.endsWith("-demo")) "$url?demo=1" else url
         }
     }
 

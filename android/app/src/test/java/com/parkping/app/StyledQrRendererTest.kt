@@ -71,5 +71,12 @@ class StyledQrRendererTest {
         )
         assertTrue(vcardPayload.startsWith("BEGIN:VCARD"))
         assertTrue(vcardPayload.contains("+919876543210"))
+
+        val demoPayload = StyledQrRenderer.resolveQrPayload(
+            sticker = sticker.copy(stickerId = "creta-ev-demo"),
+            style = StickerStyleConfig(useOfflineVCard = false),
+            baseUrl = "https://parkping.propnexa.site"
+        )
+        assertEquals("https://parkping.propnexa.site/s/creta-ev-demo?demo=1", demoPayload)
     }
 }

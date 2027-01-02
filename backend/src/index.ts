@@ -1205,13 +1205,18 @@ export async function handleRequest(
       // GET /api/owner/sessions
       if (method === 'GET' && path === '/api/owner/sessions') {
         const rows = await env.DB.prepare(
-          `SELECT id, sticker_id, owner_id, token_hash, alert_type, reason, urgency,
-                  scanner_name, callback_phone, status, call_request_state,
-                  grant_expires_at, created_at, updated_at
-           FROM sessions WHERE owner_id = ? ORDER BY updated_at DESC LIMIT 100`
+          `SELECT s.id, s.sticker_id, s.owner_id, s.token_hash, s.alert_type, s.reason, s.urgency,
+                  s.scanner_name, s.callback_phone, s.status, s.call_request_state,
+                  s.grant_expires_at, s.created_at, s.updated_at,
+                  st.display_name AS vehicle_name, st.plate_text AS plate_text
+           FROM sessions s
+           LEFT JOIN stickers st ON st.id = s.sticker_id
+           WHERE s.owner_id = ?
+           ORDER BY s.updated_at DESC
+           LIMIT 100`
         )
           .bind(owner.id)
-          .all<SessionRow>();
+          .all<SessionRow & { vehicle_name?: string | null; plate_text?: string | null }>();
 
         const sessionRows = rows.results ?? [];
         const sessions = await Promise.all(
@@ -1220,6 +1225,8 @@ export async function handleRequest(
             return {
               sessionId: s.id,
               stickerId: s.sticker_id,
+              vehicleName: s.vehicle_name || 'Vehicle',
+              plateText: s.plate_text || '',
               alertType: s.alert_type,
               reason: s.reason,
               urgency: s.urgency,

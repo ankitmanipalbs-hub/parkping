@@ -74,6 +74,7 @@ fun StickerStudioScreen(
     vehicles: List<VehicleSticker>,
     selectedStickerId: String?,
     baseUrl: String,
+    isDemoMode: Boolean = false,
     onSelectSticker: (String) -> Unit,
     onStyleChanged: (String, StickerStyleConfig) -> Unit,
     onVehicleTypeChanged: (VehicleSticker) -> Unit
@@ -122,6 +123,22 @@ fun StickerStudioScreen(
                 fontSize = 12.sp,
                 color = ParkPingColors.InkSubtle
             )
+        }
+
+        if (isDemoMode && !style.useOfflineVCard) {
+            Surface(
+                color = Color(0xFFFFFBEB),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Demo Mode QR: Scanning opens the interactive preview (?demo=1). Turn off Demo Mode in the Tones tab before printing your permanent sticker.",
+                    color = Color(0xFF92400E),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
         }
 
         // Vehicle switcher

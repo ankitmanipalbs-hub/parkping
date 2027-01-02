@@ -23,10 +23,12 @@ import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PhoneCallback
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,7 +54,8 @@ import java.util.Locale
 fun AlertsInboxScreen(
     sessions: List<AlertSession>,
     onOpenSession: (String) -> Unit,
-    onSimulateAlert: (urgent: Boolean) -> Unit
+    onSimulateAlert: (urgent: Boolean) -> Unit,
+    onRefresh: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val sorted = sessions.sortedByDescending { it.createdAtMs }
@@ -70,7 +73,7 @@ fun AlertsInboxScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Alerts Inbox",
                         fontSize = 24.sp,
@@ -83,14 +86,21 @@ fun AlertsInboxScreen(
                         color = ParkPingColors.InkSubtle
                     )
                 }
-                FilledTonalButton(
-                    onClick = { onSimulateAlert(false) },
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                ) {
-                    Icon(Icons.Rounded.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Test Ring", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (onRefresh != null) {
+                        IconButton(onClick = onRefresh) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = "Refresh alerts", tint = ParkPingColors.Primary)
+                        }
+                    }
+                    FilledTonalButton(
+                        onClick = { onSimulateAlert(false) },
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Icon(Icons.Rounded.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Test Ring", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }

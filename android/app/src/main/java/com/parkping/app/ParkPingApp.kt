@@ -38,6 +38,16 @@ class ParkPingApp : Application() {
     @Volatile
     private var cachedToken: String = ""
 
+    fun updateCachedBaseUrl(url: String) {
+        cachedBaseUrl = com.parkping.app.data.PhoneUtils.validateSafeHttpBaseUrl(url)
+    }
+
+    fun updateCachedAuthState(baseUrl: String, token: String, demoMode: Boolean) {
+        cachedBaseUrl = com.parkping.app.data.PhoneUtils.validateSafeHttpBaseUrl(baseUrl)
+        cachedToken = token
+        _isDemoMode.value = demoMode
+    }
+
     override fun onCreate() {
         super.onCreate()
         NotificationChannels.ensureCreated(this)

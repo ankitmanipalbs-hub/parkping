@@ -280,11 +280,17 @@ async function refreshSession(): Promise<void> {
       }
     }
   } catch (err) {
-    if (err instanceof ApiError && err.status === 404) {
+    if (err instanceof ApiError && (err.status === 401 || err.status === 403 || err.status === 404)) {
       stopPolling();
       if (state.routeStickerId && !state.isDemo) {
         clearSavedSession(state.routeStickerId);
       }
+      state.sessionId = null;
+      state.sessionToken = null;
+      state.callbackSubmitted = false;
+      state.approvedActions = null;
+      state.callRequestState = 'NONE';
+      render();
     }
   } finally {
     pollingInFlight = false;
@@ -311,6 +317,9 @@ async function loadSticker(): Promise<void> {
 
   try {
     const sticker = await client.getSticker(state.routeStickerId);
+    if (!Array.isArray(sticker.quickReasons) || sticker.quickReasons.length === 0) {
+      sticker.quickReasons = ['Blocking exit', 'Lights on', 'Towing / Emergency', 'Window open', 'Minor scratch', 'Other'];
+    }
     state.sticker = sticker;
     state.selectedReason = sticker.quickReasons[0] || 'Blocking exit';
     syncActiveTabToSettings(sticker);
@@ -347,10 +356,10 @@ async function loadSticker(): Promise<void> {
 function renderTopBar(): string {
   return `
     <header class="topbar">
-      <div class="brand">
+      <a class="brand" href="/" style="text-decoration:none;color:inherit;" aria-label="ParkPing Home">
         ${brandLogoSvg()}
         <span>ParkPing</span>
-      </div>
+      </a>
       <div class="privacy-tag" title="Both phone numbers stay protected">
         ${icons.shield}
         <span>Private &amp; Free</span>
@@ -1156,19 +1165,39 @@ function renderLandingView(): string {
 function renderErrorView(): string {
   const demoUrl = new URL(window.location.href);
   demoUrl.search = '?demo=1';
+  const looksLikeDemo = (state.routeStickerId || '').toLowerCase().includes('demo');
   return `
     <main class="shell">
       ${renderTopBar()}
       <section class="card state-card" role="alert">
         <div class="state-icon error">${icons.alert}</div>
-        <h1 class="state-title">Could not load sticker</h1>
-        <p class="state-desc">${escapeHtml(state.error || 'Please check the QR code and try again.')}</p>
+        <h1 class="state-title">${looksLikeDemo ? 'This is a Demo QR sticker' : 'Could not load sticker'}</h1>
+        <p class="state-desc">${escapeHtml(
+          looksLikeDemo
+            ? 'This sticker ID is from Demo Mode and is not registered on the live server. Tap below to open it in Interactive Demo Mode, or enter a live sticker ID.'
+            : state.error || 'Please check the QR code and try again.'
+        )}</p>
         <div style="width:100%;display:grid;gap:8px;margin-top:6px;">
-          <button type="button" class="btn-primary" id="retry-load-btn">
+          <a href="${escapeHtml(demoUrl.pathname + demoUrl.search)}" class="${looksLikeDemo ? 'btn-primary' : 'btn-secondary'}">
+            ${looksLikeDemo ? 'Open Interactive Demo' : 'Preview Interactive Demo'}
+          </a>
+          <button type="button" class="${looksLikeDemo ? 'btn-secondary' : 'btn-primary'}" id="retry-load-btn">
             ${icons.refresh}<span>Try Again</span>
           </button>
-          <a href="${escapeHtml(demoUrl.pathname + demoUrl.search)}" class="btn-secondary">
-            Preview Interactive Demo
+          <form id="error-lookup-form" class="landing-form" style="margin-top:4px;">
+            <label class="sr-only" for="error-sticker-id-input">Enter another sticker ID</label>
+            <input
+              id="error-sticker-id-input"
+              class="text-input"
+              type="text"
+              placeholder="Enter another sticker ID…"
+              value="${escapeHtml(state.routeStickerId || '')}"
+              autocomplete="off"
+            />
+            <button type="submit" class="btn-secondary">Open</button>
+          </form>
+          <a href="/" class="btn-secondary" style="text-align:center;">
+            Back to Home
           </a>
         </div>
       </section>
@@ -1197,6 +1226,14 @@ function renderLoadingView(): string {
   `;
 }
 
+function navigateToSticker(id: string): void {
+  const cleanId = id.trim();
+  if (!cleanId) return;
+  const subPathMatch = window.location.pathname.match(/^(\/[^/]+)\/s\//);
+  const prefix = subPathMatch ? subPathMatch[1] : '';
+  window.location.href = `${prefix}/s/${encodeURIComponent(cleanId)}`;
+}
+
 function render(): void {
   if (!state.routeStickerId) {
     root.innerHTML = renderLandingView();
@@ -1213,6 +1250,11 @@ function render(): void {
     root.innerHTML = renderErrorView();
     document.getElementById('retry-load-btn')?.addEventListener('click', () => {
       void loadSticker();
+    });
+    document.getElementById('error-lookup-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('error-sticker-id-input') as HTMLInputElement | null;
+      navigateToSticker(input?.value || '');
     });
     return;
   }
@@ -1254,9 +1296,7 @@ function bindLandingEvents(): void {
   form?.addEventListener('submit', (e) => {
     e.preventDefault();
     const input = document.getElementById('sticker-id-input') as HTMLInputElement | null;
-    const id = input?.value.trim();
-    if (!id) return;
-    window.location.search = `?id=${encodeURIComponent(id)}`;
+    navigateToSticker(input?.value || '');
   });
 }
 

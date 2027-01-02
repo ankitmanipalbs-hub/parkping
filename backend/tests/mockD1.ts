@@ -84,6 +84,19 @@ export class MockD1Database {
         .filter((s) => s.owner_id === params[0])
         .sort((a, b) => b.created_at - a.created_at) as T[];
     }
+    if (q.includes('FROM sessions s LEFT JOIN stickers st ON st.id = s.sticker_id WHERE s.owner_id = ?')) {
+      return [...this.sessions.values()]
+        .filter((s) => s.owner_id === params[0])
+        .sort((a, b) => b.updated_at - a.updated_at)
+        .map((s) => {
+          const st = this.stickers.get(s.sticker_id);
+          return {
+            ...s,
+            vehicle_name: st?.display_name ?? null,
+            plate_text: st?.plate_text ?? null,
+          };
+        }) as T[];
+    }
     if (q.includes('FROM sessions WHERE owner_id = ?')) {
       return [...this.sessions.values()]
         .filter((s) => s.owner_id === params[0])

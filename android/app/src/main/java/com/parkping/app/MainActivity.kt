@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
@@ -34,7 +35,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.parkping.app.data.OwnerProfile
-import com.parkping.app.data.ShareSettings
 import com.parkping.app.data.ToneSettings
 import com.parkping.app.notifications.CarAlertRingService
 import com.parkping.app.ui.screens.AlertChatScreen
@@ -45,6 +45,9 @@ import com.parkping.app.ui.screens.StickerStudioScreen
 import com.parkping.app.ui.screens.ToneSettingsScreen
 import com.parkping.app.ui.screens.VehiclesScreen
 import com.parkping.app.ui.theme.ParkPingTheme
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 private enum class AppTab(val label: String, val icon: ImageVector) {
@@ -55,16 +58,20 @@ private enum class AppTab(val label: String, val icon: ImageVector) {
 }
 
 class MainActivity : ComponentActivity() {
+    private val pendingSessionId = MutableStateFlow<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val initialSessionId = intent?.getStringExtra(EXTRA_OPEN_SESSION_ID)
+        pendingSessionId.value = intent?.getStringExtra(EXTRA_OPEN_SESSION_ID)
 
         setContent {
             ParkPingTheme {
+                val targetSessionId by pendingSessionId.collectAsState()
                 ParkPingRoot(
                     app = application as ParkPingApp,
-                    initialSessionId = initialSessionId
+                    initialSessionId = targetSessionId,
+                    onSessionIntentConsumed = { pendingSessionId.value = null }
                 )
             }
         }
@@ -73,6 +80,10 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        val sid = intent.getStringExtra(EXTRA_OPEN_SESSION_ID)
+        if (!sid.isNullOrBlank()) {
+            pendingSessionId.value = sid
+        }
     }
 
     companion object {
@@ -81,7 +92,11 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ParkPingRoot(app: ParkPingApp, initialSessionId: String?) {
+private fun ParkPingRoot(
+    app: ParkPingApp,
+    initialSessionId: String?,
+    onSessionIntentConsumed: () -> Unit = {}
+) {
     val scope = rememberCoroutineScope()
     val profile by app.preferencesStore.ownerProfileFlow.collectAsStateWithLifecycle(initialValue = OwnerProfile())
     val toneSettings by app.preferencesStore.toneSettingsFlow.collectAsStateWithLifecycle(initialValue = ToneSettings())
@@ -100,12 +115,49 @@ private fun ParkPingRoot(app: ParkPingApp, initialSessionId: String?) {
         if (!initialSessionId.isNullOrBlank()) {
             currentTab = AppTab.ALERTS
             openSessionId = initialSessionId
+            onSessionIntentConsumed()
+        }
+    }
+
+    // Automatically sync & poll live alerts every 5s when connected to parkping.propnexa.site
+    // so callbacks and chats arrive even before FCM google-services.json is configured.
+    LaunchedEffect(isDemoMode, profile.ownerToken, profile.serverBaseUrl) {
+        if (!isDemoMode && profile.ownerToken.isNotBlank()) {
+            app.updateCachedAuthState(profile.serverBaseUrl, profile.ownerToken, false)
+            app.remoteRepository.refresh()
+            while (isActive) {
+                delay(5_000L)
+                app.remoteRepository.refresh()
+            }
         }
     }
 
     fun triggerIncomingRing(urgent: Boolean) {
         val payload = app.demoRepository.buildDemoIncomingPayload(urgent = urgent)
         CarAlertRingService.startAlert(app, payload)
+    }
+
+    suspend fun connectToLiveServer(name: String, serverUrl: String, shareSettings: com.parkping.app.data.ShareSettings, markOnboardingDone: Boolean): Boolean {
+        app.updateCachedBaseUrl(serverUrl)
+        app.preferencesStore.setServerBaseUrl(serverUrl)
+        val res = app.remoteRepository.registerOwner(name.ifBlank { "ParkPing Owner" })
+        return res.fold(
+            onSuccess = { created ->
+                val updated = created.copy(
+                    defaultShareSettings = shareSettings,
+                    onboardingCompleted = markOnboardingDone || profile.onboardingCompleted
+                )
+                app.updateCachedAuthState(updated.serverBaseUrl, updated.ownerToken, false)
+                app.preferencesStore.updateOwnerProfile(updated)
+                app.remoteRepository.refresh()
+                Toast.makeText(app, "Connected to ${updated.serverBaseUrl}!", Toast.LENGTH_SHORT).show()
+                true
+            },
+            onFailure = { err ->
+                Toast.makeText(app, "Could not connect: ${err.message}", Toast.LENGTH_LONG).show()
+                false
+            }
+        )
     }
 
     if (!profile.onboardingCompleted) {
@@ -126,39 +178,31 @@ private fun ParkPingRoot(app: ParkPingApp, initialSessionId: String?) {
             },
             onConnectServer = { name, serverUrl, shareSettings ->
                 scope.launch {
-                    app.preferencesStore.setServerBaseUrl(serverUrl)
-                    val res = app.remoteRepository.registerOwner(name)
-                    res.onSuccess { created ->
-                        app.preferencesStore.updateOwnerProfile(
-                            created.copy(defaultShareSettings = shareSettings)
-                        )
-                        app.remoteRepository.refresh()
-                        Toast.makeText(app, "Connected to ParkPing server!", Toast.LENGTH_SHORT).show()
-                    }.onFailure { err ->
-                        Toast.makeText(app, "Could not connect: ${err.message}", Toast.LENGTH_LONG).show()
-                    }
+                    connectToLiveServer(name, serverUrl, shareSettings, markOnboardingDone = true)
                 }
             }
         )
         return
     }
 
-    // Full-screen overlay editors
+    // Full-screen overlay editors with system Back button / gesture support
     if (creatingVehicle || editingVehicleId != null) {
+        val closeEditor = {
+            creatingVehicle = false
+            editingVehicleId = null
+        }
+        BackHandler(onBack = closeEditor)
+
         val existing = vehicles.firstOrNull { it.stickerId == editingVehicleId }
         EditVehicleScreen(
             existing = existing,
             defaultShareSettings = profile.defaultShareSettings,
             defaultOwnerName = profile.displayName,
-            onBack = {
-                creatingVehicle = false
-                editingVehicleId = null
-            },
+            onBack = closeEditor,
             onSave = { updated ->
                 scope.launch {
                     repo.saveVehicle(updated).onSuccess {
-                        creatingVehicle = false
-                        editingVehicleId = null
+                        closeEditor()
                         Toast.makeText(app, "Saved ${updated.displayName}", Toast.LENGTH_SHORT).show()
                     }.onFailure { err ->
                         Toast.makeText(app, "Save failed: ${err.message}", Toast.LENGTH_LONG).show()
@@ -179,6 +223,7 @@ private fun ParkPingRoot(app: ParkPingApp, initialSessionId: String?) {
 
     val activeSession = openSessionId?.let { id -> sessions.firstOrNull { it.sessionId == id } }
     if (activeSession != null) {
+        BackHandler { openSessionId = null }
         AlertChatScreen(
             session = activeSession,
             onBack = { openSessionId = null },
@@ -204,6 +249,11 @@ private fun ParkPingRoot(app: ParkPingApp, initialSessionId: String?) {
             }
         )
         return
+    }
+
+    // Pressing Back on a secondary tab returns to Vehicles instead of closing the app
+    BackHandler(enabled = currentTab != AppTab.VEHICLES) {
+        currentTab = AppTab.VEHICLES
     }
 
     val unreadCount = sessions.count { it.unread }
@@ -249,12 +299,20 @@ private fun ParkPingRoot(app: ParkPingApp, initialSessionId: String?) {
                 AppTab.ALERTS -> AlertsInboxScreen(
                     sessions = sessions,
                     onOpenSession = { openSessionId = it },
-                    onSimulateAlert = { urgent -> triggerIncomingRing(urgent) }
+                    onSimulateAlert = { urgent -> triggerIncomingRing(urgent) },
+                    onRefresh = {
+                        scope.launch {
+                            repo.refresh().onFailure { err ->
+                                Toast.makeText(app, "Refresh failed: ${err.message}", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
                 )
                 AppTab.STUDIO -> StickerStudioScreen(
                     vehicles = vehicles,
                     selectedStickerId = studioStickerId,
                     baseUrl = profile.serverBaseUrl,
+                    isDemoMode = isDemoMode,
                     onSelectSticker = { studioStickerId = it },
                     onStyleChanged = { id, style -> scope.launch { repo.updateStickerStyle(id, style) } },
                     onVehicleTypeChanged = { updated -> scope.launch { repo.saveVehicle(updated) } }
@@ -265,11 +323,38 @@ private fun ParkPingRoot(app: ParkPingApp, initialSessionId: String?) {
                     onUpdateToneSettings = { next -> scope.launch { app.preferencesStore.updateToneSettings(next) } },
                     onUpdateServerUrl = { url ->
                         scope.launch {
+                            app.updateCachedBaseUrl(url)
                             app.preferencesStore.setServerBaseUrl(url)
+                            if (!profile.demoModeEnabled && profile.ownerToken.isNotBlank()) {
+                                app.remoteRepository.refresh()
+                            }
                             Toast.makeText(app, "Server URL saved", Toast.LENGTH_SHORT).show()
                         }
                     },
-                    onToggleDemoMode = { demo -> scope.launch { app.preferencesStore.setDemoMode(demo) } },
+                    onToggleDemoMode = { enableDemo ->
+                        scope.launch {
+                            if (enableDemo) {
+                                app.updateCachedAuthState(profile.serverBaseUrl, profile.ownerToken, true)
+                                app.preferencesStore.setDemoMode(true)
+                                Toast.makeText(app, "Switched to Interactive Demo Mode", Toast.LENGTH_SHORT).show()
+                            } else if (profile.ownerToken.isBlank()) {
+                                connectToLiveServer(
+                                    name = profile.displayName,
+                                    serverUrl = profile.serverBaseUrl,
+                                    shareSettings = profile.defaultShareSettings,
+                                    markOnboardingDone = true
+                                )
+                            } else {
+                                app.updateCachedAuthState(profile.serverBaseUrl, profile.ownerToken, false)
+                                app.preferencesStore.setDemoMode(false)
+                                app.remoteRepository.refresh().onSuccess {
+                                    Toast.makeText(app, "Live Mode active!", Toast.LENGTH_SHORT).show()
+                                }.onFailure { err ->
+                                    Toast.makeText(app, "Live sync failed: ${err.message}", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }
+                    },
                     onTestIncomingRing = { urgent -> triggerIncomingRing(urgent) }
                 )
             }

@@ -1,5 +1,6 @@
 package com.parkping.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,8 +10,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -58,6 +62,10 @@ fun OnboardingScreen(
     var showServerField by remember { mutableStateOf(false) }
     var shareSettings by remember { mutableStateOf(initialShareSettings) }
 
+    BackHandler(enabled = showServerField) {
+        showServerField = false
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -66,8 +74,11 @@ fun OnboardingScreen(
                     colors = listOf(Color(0xFFEAF2FF), ParkPingColors.Canvas, ParkPingColors.Canvas)
                 )
             )
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 28.dp),
+            .padding(horizontal = 20.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Spacer(Modifier.height(6.dp))
