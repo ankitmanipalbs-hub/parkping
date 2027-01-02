@@ -277,11 +277,12 @@ class RemoteParkPingRepository(
 
     private fun authedRequest(url: String): Request.Builder {
         val token = tokenProvider()
+        if (token.isBlank()) {
+            throw UnauthorizedException("Missing owner Bearer token")
+        }
         return Request.Builder()
             .url(url)
-            .apply {
-                if (token.isNotBlank()) header("Authorization", "Bearer $token")
-            }
+            .header("Authorization", "Bearer $token")
     }
 
     private fun executeJson(request: Request): JSONObject {
@@ -292,12 +293,17 @@ class RemoteParkPingRepository(
     private fun executeJsonRaw(request: Request): String {
         client.newCall(request).execute().use { response ->
             val body = response.body?.string().orEmpty()
+            if (response.code == 401) {
+                throw UnauthorizedException("HTTP 401: ${body.take(240)}")
+            }
             if (!response.isSuccessful) {
                 throw IOException("HTTP ${response.code}: ${body.take(240)}")
             }
             return body
         }
     }
+
+    class UnauthorizedException(message: String) : IOException(message)
 
     companion object {
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -35,6 +36,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.parkping.app.data.OwnerProfile
+import com.parkping.app.data.RemoteParkPingRepository
 import com.parkping.app.data.ToneSettings
 import com.parkping.app.notifications.CarAlertRingService
 import com.parkping.app.ui.screens.AlertChatScreen
@@ -62,7 +64,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(
+                android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.TRANSPARENT
+            ),
+            navigationBarStyle = SystemBarStyle.light(
+                android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.TRANSPARENT
+            )
+        )
         pendingSessionId.value = intent?.getStringExtra(EXTRA_OPEN_SESSION_ID)
 
         setContent {
@@ -119,25 +130,18 @@ private fun ParkPingRoot(
         }
     }
 
-    // Automatically sync & poll live alerts every 5s when connected to parkping.propnexa.site
-    // so callbacks and chats arrive even before FCM google-services.json is configured.
-    LaunchedEffect(isDemoMode, profile.ownerToken, profile.serverBaseUrl) {
-        if (!isDemoMode && profile.ownerToken.isNotBlank()) {
-            app.updateCachedAuthState(profile.serverBaseUrl, profile.ownerToken, false)
-            app.remoteRepository.refresh()
-            while (isActive) {
-                delay(5_000L)
-                app.remoteRepository.refresh()
-            }
-        }
-    }
-
     fun triggerIncomingRing(urgent: Boolean) {
         val payload = app.demoRepository.buildDemoIncomingPayload(urgent = urgent)
         CarAlertRingService.startAlert(app, payload)
     }
 
-    suspend fun connectToLiveServer(name: String, serverUrl: String, shareSettings: com.parkping.app.data.ShareSettings, markOnboardingDone: Boolean): Boolean {
+    suspend fun connectToLiveServer(
+        name: String,
+        serverUrl: String,
+        shareSettings: com.parkping.app.data.ShareSettings,
+        markOnboardingDone: Boolean,
+        showToastOnSuccess: Boolean = true
+    ): Boolean {
         app.updateCachedBaseUrl(serverUrl)
         app.preferencesStore.setServerBaseUrl(serverUrl)
         val res = app.remoteRepository.registerOwner(name.ifBlank { "ParkPing Owner" })
@@ -150,7 +154,9 @@ private fun ParkPingRoot(
                 app.updateCachedAuthState(updated.serverBaseUrl, updated.ownerToken, false)
                 app.preferencesStore.updateOwnerProfile(updated)
                 app.remoteRepository.refresh()
-                Toast.makeText(app, "Connected to ${updated.serverBaseUrl}!", Toast.LENGTH_SHORT).show()
+                if (showToastOnSuccess) {
+                    Toast.makeText(app, "Connected to ${updated.serverBaseUrl}!", Toast.LENGTH_SHORT).show()
+                }
                 true
             },
             onFailure = { err ->
@@ -158,6 +164,46 @@ private fun ParkPingRoot(
                 false
             }
         )
+    }
+
+    var autoRegisterAttemptedKey by remember { mutableStateOf<String?>(null) }
+
+    // Automatically register (if missing/expired token) & poll live alerts every 5s when
+    // connected to parkping.propnexa.site so callbacks and chats arrive even without FCM.
+    LaunchedEffect(profile.onboardingCompleted, isDemoMode, profile.ownerToken, profile.serverBaseUrl) {
+        if (profile.onboardingCompleted && !isDemoMode) {
+            app.updateCachedAuthState(profile.serverBaseUrl, profile.ownerToken, false)
+            val attemptKey = "${profile.serverBaseUrl}|${profile.ownerToken}"
+            suspend fun tryAutoRegister(): Boolean {
+                if (autoRegisterAttemptedKey == attemptKey) return false
+                autoRegisterAttemptedKey = attemptKey
+                return connectToLiveServer(
+                    name = profile.displayName,
+                    serverUrl = profile.serverBaseUrl,
+                    shareSettings = profile.defaultShareSettings,
+                    markOnboardingDone = true,
+                    showToastOnSuccess = false
+                )
+            }
+            if (profile.ownerToken.isBlank()) {
+                tryAutoRegister()
+                return@LaunchedEffect
+            }
+            val initial = app.remoteRepository.refresh()
+            if (initial.exceptionOrNull() is RemoteParkPingRepository.UnauthorizedException) {
+                tryAutoRegister()
+                return@LaunchedEffect
+            }
+            autoRegisterAttemptedKey = null
+            while (isActive) {
+                delay(5_000L)
+                val poll = app.remoteRepository.refresh()
+                if (poll.exceptionOrNull() is RemoteParkPingRepository.UnauthorizedException) {
+                    tryAutoRegister()
+                    return@LaunchedEffect
+                }
+            }
+        }
     }
 
     if (!profile.onboardingCompleted) {
@@ -201,7 +247,21 @@ private fun ParkPingRoot(
             onBack = closeEditor,
             onSave = { updated ->
                 scope.launch {
-                    repo.saveVehicle(updated).onSuccess {
+                    var result = repo.saveVehicle(updated)
+                    // Self-heal missing or expired owner Bearer token in Live Mode
+                    if (!isDemoMode && result.exceptionOrNull() is RemoteParkPingRepository.UnauthorizedException) {
+                        val reconnected = connectToLiveServer(
+                            name = updated.ownerDisplayName?.takeIf { it.isNotBlank() } ?: profile.displayName,
+                            serverUrl = profile.serverBaseUrl,
+                            shareSettings = profile.defaultShareSettings,
+                            markOnboardingDone = true,
+                            showToastOnSuccess = false
+                        )
+                        if (reconnected) {
+                            result = app.remoteRepository.saveVehicle(updated)
+                        }
+                    }
+                    result.onSuccess {
                         closeEditor()
                         Toast.makeText(app, "Saved ${updated.displayName}", Toast.LENGTH_SHORT).show()
                     }.onFailure { err ->
